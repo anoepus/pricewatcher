@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS prices (
 """
 
 
+# storing the database in the project folder is convenient for development, but not for a real user.
 def database_path() -> Path:
     """Where the database lives: $PRICEWATCHER_DB if set, otherwise ~/.pricewatcher.db."""
     return Path(os.environ.get("PRICEWATCHER_DB", Path.home() / ".pricewatcher.db"))
