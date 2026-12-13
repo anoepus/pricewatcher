@@ -10,6 +10,7 @@ requires-python = ">=3.14"
 dependencies = [
     "beautifulsoup4>=4.15.0",
     "httpx>=0.29.0",
+    "python-dotenv>=1.2.4",
     "rich>=15.0.0",
     "typer>=0.29.3",
 ]
@@ -20,6 +21,10 @@ pricewatcher = "pricewatcher.cli:app"
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]
 build-backend = "uv_build"
+
+[tool.uv.build-backend]
+# The package lives in ./pricewatcher, not the default ./src/pricewatcher
+module-root = ""
 
 [dependency-groups]
 dev = [
@@ -36,4 +41,4 @@ target-version = "py314"
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.pyright]
-include = ["src"]
+include = ["pricewatcher"]

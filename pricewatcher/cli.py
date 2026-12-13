@@ -10,15 +10,21 @@ Every expected error ends in a short red message and exit code 1, never a traceb
 import sqlite3
 from contextlib import closing
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 from typing import Annotated, NoReturn
 
 import typer
+from dotenv import load_dotenv
 from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
 from pricewatcher import db, scraper
 from pricewatcher.models import PricePoint
+
+# Load environment variables from the .env file in the project root, if it exists.
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(PROJECT_ROOT / ".env")
 
 app = typer.Typer(
     help="Watch product prices on web shops and see when they drop.",
