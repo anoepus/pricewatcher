@@ -1,0 +1,19 @@
+[project]
+name = "pricewatcher"
+version = "0.1.0"
+description = "A simple price watcher CLI tool that monitors product prices and notifies users when prices drop below a specified threshold."
+readme = "README.md"
+authors = [
+    { name = "Anoepus", email = "ansu0001@stud.kea.dk" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "httpx>=0.29.0",
+]
+
+[project.scripts]
+pricewatcher = "pricewatcher:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
