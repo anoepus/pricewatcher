@@ -1,4 +1,4 @@
-"""The command-line interface: `pricewatcher add`, `list`, `remove` and `check`.
+"""The command-line interface: `pricewatcher add`, `list`, `remove`, `history` and `check`.
 
 `pyproject.toml` has `pricewatcher = "pricewatcher.cli:app"` under
 [project.scripts], so after installing, the `pricewatcher` command runs `app`.
@@ -119,6 +119,54 @@ def remove(
 
 
 @app.command()
+def history(
+    product_id: Annotated[int, typer.Argument(help="The # shown by `pricewatcher list`.")],
+    limit: Annotated[
+        int, typer.Option("--limit", "-n", min=1, help="How many of the newest prices to show.")
+    ] = 20,
+) -> None:
+    """Show every price we have seen for one product."""
+    with closing(open_database()) as conn:
+        product = db.get_product(conn, product_id)
+        if product is None:
+            fail(f"No product #{product_id}. See `pricewatcher list`.")
+        prices = db.get_prices(conn, product_id)
+
+    if not prices:
+        console.print(f'No prices for "{escape(product.title)}" yet. Run: pricewatcher check')
+        return
+
+    table = Table(title=escape(product.title))
+    table.add_column("Checked")
+    table.add_column("Price", justify="right")
+    table.add_column("")  # ▼ / ▲ compared with the check before
+
+    # Loop over *all* prices, so even the oldest row we show is compared with the one before it.
+    rows: list[tuple[str, str, str]] = []
+    for number, point in enumerate(prices):
+        previous = prices[number - 1].price if number > 0 else None
+        if previous is None or point.price == previous:
+            arrow = ""
+        elif point.price < previous:
+            arrow = "[green]▼[/green]"
+        else:
+            arrow = "[red]▲[/red]"
+        checked = point.checked_at.astimezone().strftime("%Y-%m-%d %H:%M")  # UTC -> local time
+        rows.append((checked, format_price(point.price, product.currency), arrow))
+
+    for row in rows[-limit:]:  # only the newest `limit` rows
+        table.add_row(*row)
+    console.print(table)
+
+    shown = [point.price for point in prices[-limit:]]
+    lowest = format_price(min(point.price for point in prices), product.currency)
+    highest = format_price(max(point.price for point in prices), product.currency)
+    console.print(f"{sparkline(shown)}  lowest {lowest} · highest {highest} · {len(prices)} checks")
+    if len(prices) > limit:
+        console.print(f"Showing the newest {limit}. Use --limit to see more.")
+
+
+@app.command()
 def check(
     quiet: Annotated[
         bool, typer.Option("--quiet", "-q", help="Only print alerts and errors (for cron).")
@@ -208,7 +256,8 @@ def parse_target(text: str) -> Decimal:
 
 
 def format_price(value: Decimal | None, currency: str) -> str:
-    """Danish style: 2499 -> '2.499 kr', 1999.95 -> '1.999,95 kr'. None -> '—'."""
+    """Danish style: 2499 -> '2.499 kr', 1999.95 -> '1.999,95 kr'. 
+    Other currencies get their currency code instead of kr."""
     if value is None:
         return "—"
     text = f"{value:,.2f}"  # '1,999.95' (English separators)
@@ -228,6 +277,19 @@ def format_change(prices: list[PricePoint]) -> str:
     if now < previous:
         return f"[green]▼ {percent:.0f}%[/green]"
     return f"[red]▲ {percent:.0f}%[/red]"
+
+
+SPARK_CHARS = "▁▂▃▄▅▆▇█"
+
+
+def sparkline(values: list[Decimal]) -> str:
+    """A tiny chart made of text: [400, 380, 420] -> '▄▁█'. Lowest is ▁, highest is █."""
+    lowest, highest = min(values), max(values)
+    if lowest == highest:
+        return SPARK_CHARS[0] * len(values)  # the price never changed: a flat line
+    steps = len(SPARK_CHARS) - 1
+    # Scale every value to 0..1 between lowest and highest, then pick the matching block.
+    return "".join(SPARK_CHARS[int((v - lowest) / (highest - lowest) * steps)] for v in values)
 
 
 def fail(message: str) -> NoReturn:
