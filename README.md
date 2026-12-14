@@ -25,8 +25,10 @@ Reinstall pricewatcher after code change with UV
 
 `uv tool install . --reinstall` in root
 
+this installs a production state of the CLI using ~/.pricewatcher.db path instead of defined db path in .env (if set).
+
 ### Set dev (or prod) database
-Set dev (or prod) database path in .env
+Set dev database path in .env when running pricewatcher from the project folder.
 
 See `.env.example`
 

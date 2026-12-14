@@ -23,6 +23,8 @@ from pricewatcher.models import ScrapedProduct
 # Tell the shop honestly who we are, so they can contact us or block us.
 USER_AGENT = "pricewatcher/0.1 (+https://github.com/anoepus/pricewatcher)"
 TIMEOUT_SECONDS = 10
+# How long `check` waits between two requests, so we never flood a shop with requests.
+SECONDS_BETWEEN_REQUESTS = 2
 
 
 class ScraperError(Exception):

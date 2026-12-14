@@ -1,4 +1,4 @@
-"""The command-line interface: `pricewatcher add`, `list` and `remove`.
+"""The command-line interface: `pricewatcher add`, `list`, `remove` and `check`.
 
 `pyproject.toml` has `pricewatcher = "pricewatcher.cli:app"` under
 [project.scripts], so after installing, the `pricewatcher` command runs `app`.
@@ -8,6 +8,7 @@ Every expected error ends in a short red message and exit code 1, never a traceb
 """
 
 import sqlite3
+import time
 from contextlib import closing
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -20,7 +21,7 @@ from rich.markup import escape
 from rich.table import Table
 
 from pricewatcher import db, scraper
-from pricewatcher.models import PricePoint
+from pricewatcher.models import PricePoint, Product
 
 # load environment variables from the .env file in the project root, if it exists.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -115,6 +116,76 @@ def remove(
         db.delete_product(conn, product_id)
 
     console.print(f'[green]✔[/green] Removed "{escape(product.title)}"')
+
+
+@app.command()
+def check(
+    quiet: Annotated[
+        bool, typer.Option("--quiet", "-q", help="Only print alerts and errors (for cron).")
+    ] = False,
+) -> None:
+    """Fetch the current price of every product and tell me if it dropped."""
+    with closing(open_database()) as conn:
+        products = db.list_products(conn)
+        if not products:
+            if not quiet:
+                console.print("No products yet. Add one with: pricewatcher add URL")
+            return
+
+        failed = 0
+        for number, product in enumerate(products):
+            if number > 0:
+                # Be polite: wait between requests so we don't hammer the shops.
+                time.sleep(scraper.SECONDS_BETWEEN_REQUESTS)
+
+            old_prices = db.get_prices(conn, product.id)
+            previous = old_prices[-1].price if old_prices else None
+
+            with console.status(f"Checking #{product.id} {escape(product.title)}..."):
+                try:
+                    scraped = scraper.get_product(product.url)
+                except scraper.ScraperError as error:
+                    # One shop failing should not stop us from checking the others.
+                    failed += 1
+                    error_console.print(
+                        f"[red]✘ #{product.id} {escape(product.title)}: {escape(str(error))}[/red]"
+                    )
+                    continue
+
+            db.add_price(conn, product.id, scraped.price)
+
+            alert = price_alert(product, previous, scraped.price)
+            if alert:
+                console.print(alert)
+            elif not quiet:
+                price = format_price(scraped.price, product.currency)
+                console.print(f"  #{product.id} {escape(product.title)}: {price}")
+
+    if not quiet:
+        console.print(f"Checked {len(products)} products, {failed} failed.")
+    if failed == len(products):
+        # Every check failed (no internet?), so tell cron/the shell that something is wrong.
+        raise typer.Exit(code=1)
+
+
+def price_alert(product: Product, previous: Decimal | None, now: Decimal) -> str | None:
+    """Return an alert if the price reached the target or dropped since last time, else None."""
+    price = format_price(now, product.currency)
+    title = escape(product.title)
+    target = product.target_price
+
+    # Only alert when the price *crosses* the target. Otherwise cron would repeat the
+    # same alert every few hours for as long as the price stays low.
+    if target is not None and now <= target and (previous is None or previous > target):
+        target_text = format_price(target, product.currency)
+        return f"🔔 [bold]{title}[/bold] is now {price} (your target: {target_text})"
+
+    if previous is not None and now < previous:
+        percent = (previous - now) / previous * 100
+        old = format_price(previous, product.currency)
+        return f"🔔 [bold]{title}[/bold] dropped from {old} to {price} (▼ {percent:.0f}%)"
+
+    return None
 
 
 def open_database() -> sqlite3.Connection:
