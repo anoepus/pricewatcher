@@ -1,16 +1,25 @@
 ## PRICEWATCHER
+Pricewatcher CLI for storing prices from product pages, and check if its gone up or down in price, compared to the current price fetched.
 
-pricewatcher CLI for storing prices from product pages, and check if its gone up or down compared to the current price fetched.
+Stores all your products in a local hidden sqlite database in the home directory.
 
-Easy way to check if the price is right using `pricewatcher check` in the terminal.
+Use `pricewatcher add [URL]` to add a product page to your list. The `--target [PRICE]` sets a targeting price and alerts you on check when the product have hit the price point.
 
-Stores all products in a local sqlite database.
+Se your product list using `pricewatcher list`
 
-`pricewatcher add [URL]`
+Check if the price is right by refetching every product page using `pricewatcher check`, and store the new price.
+
+`pricewatcher --help` for list of commands.
+
+**# = Product ID**
+
+Se the history of price checks from a product in your list using `pricewatcher history [#]`
+
+Remove a product from your list `pricewatcher remove [#]`
 
 ## Prod
 ### UV
-Production code uses UV to install.
+Pricewatcher CLI uses UV to install.
 
 install UV using brew:
 `brew install uv`
