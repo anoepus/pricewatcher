@@ -3,19 +3,19 @@ Pricewatcher CLI for storing prices from product pages, and check if its gone up
 
 Stores all your products in a local hidden sqlite database in the home directory.
 
-Use `pricewatcher add [URL]` to add a product page to your list. The `--target [PRICE]` sets a targeting price and alerts you on check when the product have hit the price point.
+Use `pricewatcher add [URL]` to add a product page to your list. The `--target [PRICE]` flag sets a targeting price and alerts you on check when the product have hit the price point.
 
 Se your product list using `pricewatcher list`
 
 Check if the price is right by refetching every product page using `pricewatcher check`, and store the new price.
-
-`pricewatcher --help` for list of commands.
 
 **# = Product ID**
 
 Se the history of price checks from a product in your list using `pricewatcher history [#]`
 
 Remove a product from your list `pricewatcher remove [#]`
+
+`pricewatcher --help` for list of commands.
 
 ## Prod
 ### UV
